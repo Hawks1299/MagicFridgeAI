@@ -1,5 +1,6 @@
 package dev.java10x.MagicFridgeAI.service;
 
+import dev.java10x.MagicFridgeAI.model.FoodItem;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class ChatGptService {
@@ -19,11 +21,16 @@ public class ChatGptService {
         this.webClient = webClient;
     }
 
-    public Mono<String> generateRecipe() {
-        String prompt = "Me sugira uma receita simples com ingredientes comuns";
+    public Mono<String> generateRecipe(List<FoodItem> foodItems) {
+        String alimentos = foodItems.stream()
+                .map(item -> String.format("%s (%s) - Quantidade: %d, Validade: %s",
+                        item.getNome(), item.getCategoria(), item.getQuantidade(), item.getValidade()))
+                .collect(Collectors.joining("\n"));
+        String prompt = "Baseado no meu banco de dados, faca uma receita com os seguintes itens:\n " + alimentos;
         Map<String, Object> requestBody = Map.of(
-                "contents", "parts", "text", "Voce é um assitente que cria receitas."
-        );
+                "model", "gpt-3.5-turbo",
+                "input", prompt
+                );
         return webClient.post()
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
@@ -37,7 +44,8 @@ public class ChatGptService {
                         return message.get("content").toString();
                     }
                    return "Nenhuma receita gerada.";
-                });
+                })
+                .doOnError(error -> System.err.println("Erro ao chamar API da OpenAI: " + error.getMessage()));
     }
 
 }
